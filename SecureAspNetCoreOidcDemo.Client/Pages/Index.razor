@@ -1,0 +1,156 @@
+@page "/"
+@using SecureAspNetCoreOidcDemo.Client.Models
+@using SecureAspNetCoreOidcDemo.Client.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@implements IDisposable
+@inject GameService GameService
+@inject NavigationManager Navigation
+@inject AuthenticationStateProvider AuthProvider
+
+<h1>Game Store</h1>
+
+<AuthorizeView>
+    <Authorized>
+        <div class="alert alert-success">
+            Welcome, @context.User.Identity?.Name!
+            <button class="btn btn-primary ms-3" @onclick="CreateNewGame">New Game</button>
+        </div>
+    </Authorized>
+    <NotAuthorized>
+        <div class="alert alert-info">
+            Sign in to view and manage games
+        </div>
+    </NotAuthorized>
+</AuthorizeView>
+
+@if (games is null && isLoading)
+{
+    <div class="spinner-border" role="status">
+        <span class="visually-hidden">Loading...</span>
+    </div>
+}
+else if (games is not null)
+{
+    <div class="row">
+        @foreach (var game in games)
+        {
+            <div class="col-md-4 mb-3">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">@game.Title</h5>
+                        <p class="card-text">
+                            Genre: @game.Genre<br />
+                            Price: @game.Price.ToString("C")
+                        </p>
+                        <AuthorizeView>
+                            <Authorized>
+                                <button class="btn btn-warning btn-sm"
+                                        @onclick="() => EditGame(game.Id)">Edit</button>
+                                @if (_gameToDelete == game.Id)
+                                {
+                                    <span class="text-danger ms-1">Delete?</span>
+                                    <button class="btn btn-danger btn-sm"
+                                            @onclick="() => ExecuteDelete(game.Id)">Yes</button>
+                                    <button class="btn btn-secondary btn-sm"
+                                            @onclick="CancelDelete">No</button>
+                                }
+                                else
+                                {
+                                    <button class="btn btn-danger btn-sm ms-1"
+                                            @onclick="() => ConfirmDelete(game.Id)">Delete</button>
+                                }
+                            </Authorized>
+                        </AuthorizeView>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private List<Game>? games;
+    private bool isLoading;
+    private bool _disposed;
+    private int? _gameToDelete;
+
+    protected override async Task OnInitializedAsync()
+    {
+        AuthProvider.AuthenticationStateChanged += OnAuthStateChanged;
+        await LoadGamesAsync();
+    }
+
+    private async void OnAuthStateChanged(Task<AuthenticationState> task)
+    {
+        if (_disposed) return;
+        await LoadGamesAsync();
+        if (!_disposed)
+        {
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task LoadGamesAsync()
+    {
+        var authState = await AuthProvider.GetAuthenticationStateAsync();
+        if (authState.User.Identity?.IsAuthenticated != true)
+        {
+            games = null;
+            return;
+        }
+
+        try
+        {
+            isLoading = true;
+            games = await GameService.GetAllGamesAsync();
+        }
+        catch (HttpRequestException)
+        {
+            // Token 无效且自动刷新也失败，清除认证状态
+            if (AuthProvider is DevAuthenticationStateProvider devProvider)
+            {
+                await devProvider.LogoutAsync();
+            }
+            games = null;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void CreateNewGame()
+    {
+        Navigation.NavigateTo("/games/new");
+    }
+
+    private void EditGame(int id)
+    {
+        Navigation.NavigateTo($"/games/{id}");
+    }
+
+    private void ConfirmDelete(int id)
+    {
+        _gameToDelete = id;
+    }
+
+    private void CancelDelete()
+    {
+        _gameToDelete = null;
+    }
+
+    private async Task ExecuteDelete(int id)
+    {
+        if (await GameService.DeleteGameAsync(id) && games is not null)
+        {
+            games.RemoveAll(g => g.Id == id);
+        }
+        _gameToDelete = null;
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        AuthProvider.AuthenticationStateChanged -= OnAuthStateChanged;
+    }
+}

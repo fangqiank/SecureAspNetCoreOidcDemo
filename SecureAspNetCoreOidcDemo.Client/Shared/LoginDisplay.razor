@@ -1,0 +1,42 @@
+@using SecureAspNetCoreOidcDemo.Client.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@inject AuthenticationStateProvider AuthProvider
+@inject NavigationManager Navigation
+
+<AuthorizeView>
+    <Authorized>
+        Hello, @context.User.Identity?.Name!
+        <button class="btn btn-outline-danger btn-sm ms-2"
+                @onclick="HandleLogout">Log out</button>
+    </Authorized>
+    <NotAuthorized>
+        <button class="btn btn-outline-primary btn-sm"
+                @onclick="HandleLogin">Log in</button>
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    private async Task HandleLogin()
+    {
+        if (AuthProvider is DevAuthenticationStateProvider devProvider)
+        {
+            await devProvider.LoginAsync();
+        }
+        else
+        {
+            Navigation.NavigateTo("authentication/login");
+        }
+    }
+
+    private async Task HandleLogout()
+    {
+        if (AuthProvider is DevAuthenticationStateProvider devProvider)
+        {
+            await devProvider.LogoutAsync();
+        }
+        else
+        {
+            Navigation.NavigateTo("authentication/logout");
+        }
+    }
+}

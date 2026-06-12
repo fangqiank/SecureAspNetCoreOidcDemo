@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="SecureAspNetCoreOidcDemo.Api/SecureAspNetCoreOidcDemo.Api.csproj" />
+  <Project Path="SecureAspNetCoreOidcDemo.Client/SecureAspNetCoreOidcDemo.Client.csproj" Id="5ddb7cb4-0791-4037-b744-997fd782ab6d" />
+</Solution>

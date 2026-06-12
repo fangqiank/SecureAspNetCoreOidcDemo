@@ -1,0 +1,92 @@
+@page "/games/new"
+@page "/games/{id:int}"
+@using SecureAspNetCoreOidcDemo.Client.Models
+@using SecureAspNetCoreOidcDemo.Client.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@inject GameService GameService
+@inject NavigationManager Navigation
+@inject AuthenticationStateProvider AuthProvider
+
+<AuthorizeView Context="authCtx">
+    <Authorized>
+        <h1>@(IsNew ? "New Game" : "Edit Game")</h1>
+
+        <div class="row">
+            <div class="col-md-6">
+                <EditForm Model="@game" OnValidSubmit="SaveAsync" FormName="GameForm">
+                    <DataAnnotationsValidator />
+
+                    <div class="mb-3">
+                        <label class="form-label" for="title">Title</label>
+                        <InputText id="title" class="form-control" @bind-Value="game.Title" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="genre">Genre</label>
+                        <InputText id="genre" class="form-control" @bind-Value="game.Genre" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="price">Price</label>
+                        <InputNumber id="price" class="form-control" @bind-Value="game.Price" />
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">Save</button>
+                    <button type="button" class="btn btn-secondary ms-2" @onclick="Cancel">Cancel</button>
+                </EditForm>
+            </div>
+        </div>
+    </Authorized>
+    <NotAuthorized>
+        <div class="alert alert-warning">Please sign in to manage games.</div>
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    [Parameter] public int? Id { get; set; }
+
+    private Game game = new();
+    private bool IsNew => Id is null;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var authState = await AuthProvider.GetAuthenticationStateAsync();
+        if (authState.User.Identity?.IsAuthenticated != true)
+        {
+            return;
+        }
+
+        if (Id is not null)
+        {
+            var existing = await GameService.GetGameAsync(Id.Value);
+            if (existing is not null)
+            {
+                game = existing;
+            }
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        bool success;
+        if (IsNew)
+        {
+            var created = await GameService.CreateGameAsync(game);
+            success = created is not null;
+        }
+        else
+        {
+            success = await GameService.UpdateGameAsync(Id!.Value, game);
+        }
+
+        if (success)
+        {
+            Navigation.NavigateTo("/");
+        }
+    }
+
+    private void Cancel()
+    {
+        Navigation.NavigateTo("/");
+    }
+}

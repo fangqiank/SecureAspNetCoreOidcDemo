@@ -1,0 +1,17 @@
+﻿@page "/authentication/{action}"
+
+<RemoteAuthenticatorView Action="@Action">
+    <LoggingIn>
+        <div class="text-center">
+            <h2>Signing you in...</h2>
+            <div class="spinner-border" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+    </LoggingIn>
+</RemoteAuthenticatorView>
+
+@code {
+    [Parameter]
+    public string? Action { get; set; }
+}
