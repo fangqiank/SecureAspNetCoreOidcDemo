@@ -22,21 +22,12 @@ public class DevAuthenticationStateProvider : AuthenticationStateProvider
 
     public override Task<AuthenticationState> GetAuthenticationStateAsync()
     {
-        if (!_isAuthenticated)
+        if (!_isAuthenticated || _token is null)
         {
             return Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity())));
         }
 
-        var claims = new[]
-        {
-            new Claim("name", "Dev User"),
-            new Claim("scp", "games:all"),
-            new Claim("roles", "Admin"),
-        };
-
-        var identity = new ClaimsIdentity(claims, "DevJwt");
-        var principal = new ClaimsPrincipal(identity);
-
+        var principal = ParseTokenToPrincipal(_token);
         return Task.FromResult(new AuthenticationState(principal));
     }
 
@@ -113,6 +104,50 @@ public class DevAuthenticationStateProvider : AuthenticationStateProvider
         NotifyAuthenticationStateChanged(GetAuthenticationStateAsync());
     }
 
+    private static ClaimsPrincipal ParseTokenToPrincipal(string token)
+    {
+        try
+        {
+            var parts = token.Split('.');
+            if (parts.Length != 3)
+                return new ClaimsPrincipal(new ClaimsIdentity());
+
+            var payload = parts[1];
+            payload = payload.Replace('-', '+').Replace('_', '/');
+            var padding = payload.Length % 4;
+            if (padding != 0) payload += new string('=', 4 - padding);
+
+            var json = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(payload));
+            var dict = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, System.Text.Json.JsonElement>>(json);
+            if (dict is null)
+                return new ClaimsPrincipal(new ClaimsIdentity());
+
+            var claims = new List<Claim>();
+            foreach (var kvp in dict)
+            {
+                if (kvp.Value.ValueKind == System.Text.Json.JsonValueKind.String)
+                {
+                    claims.Add(new Claim(kvp.Key, kvp.Value.GetString()!));
+                }
+                else if (kvp.Value.ValueKind == System.Text.Json.JsonValueKind.Array)
+                {
+                    foreach (var item in kvp.Value.EnumerateArray())
+                    {
+                        if (item.ValueKind == System.Text.Json.JsonValueKind.String)
+                            claims.Add(new Claim(kvp.Key, item.GetString()!));
+                    }
+                }
+            }
+
+            var identity = new ClaimsIdentity(claims, "DevJwt");
+            return new ClaimsPrincipal(identity);
+        }
+        catch
+        {
+            return new ClaimsPrincipal(new ClaimsIdentity());
+        }
+    }
+
     private static bool IsTokenExpired(string token)
     {
         try
@@ -123,7 +158,7 @@ public class DevAuthenticationStateProvider : AuthenticationStateProvider
 
             var payload = parts[1];
             // Base64Url 补齐 padding
-            payload = payload.Replace('-', '+').Replace('_', '_');
+            payload = payload.Replace('-', '+').Replace('_', '/');
             var padding = payload.Length % 4;
             if (padding != 0) payload += new string('=', 4 - padding);
 
@@ -142,26 +177,19 @@ public class DevAuthenticationStateProvider : AuthenticationStateProvider
 
     private async Task<string?> GetCookieAsync(string name)
     {
-        var cookie = await _js.InvokeAsync<string>("eval", "document.cookie");
-        var pair = cookie.Split(';')
-            .Select(c => c.Trim())
-            .FirstOrDefault(c => c.StartsWith($"{name}="));
-        if (pair is null) return null;
-
-        var encodedValue = pair[$"{name}=".Length..];
-        return Uri.UnescapeDataString(encodedValue);
+        return await _js.InvokeAsync<string>("cookieHelper.getCookie", name);
     }
 
     private async Task SetCookieAsync(string name, string value, int expiresMinutes)
     {
-        var encoded = Uri.EscapeDataString(value);
-        await _js.InvokeVoidAsync("eval",
-            $"document.cookie = \"{name}={encoded}; path=/; max-age={expiresMinutes * 60}; SameSite=Strict\"");
+        await _js.InvokeVoidAsync("cookieHelper.setCookie", name, value, expiresMinutes);
     }
 
     private async Task DeleteCookieAsync(string name)
     {
-        await _js.InvokeVoidAsync("eval",
-            $"document.cookie = \"{name}=; path=/; max-age=0\"");
+        await _js.InvokeVoidAsync("cookieHelper.deleteCookie", name);
     }
 }
+
+
+

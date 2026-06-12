@@ -14,6 +14,12 @@ public class DevBearerTokenHandler(DevAuthenticationStateProvider authProvider) 
             await authProvider.RefreshTokenAsync();
         }
 
+        // 在首次发送前 buffer content，确保重试时能 clone
+        if (request.Content is not null)
+        {
+            await request.Content.LoadIntoBufferAsync();
+        }
+
         if (authProvider.Token is not null)
         {
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", authProvider.Token);
@@ -27,8 +33,9 @@ public class DevBearerTokenHandler(DevAuthenticationStateProvider authProvider) 
             var newToken = await authProvider.RefreshTokenAsync();
             if (newToken is not null)
             {
-                using var retryRequest = await CloneAsync(request);
+                using var retryRequest = CloneRequest(request);
                 retryRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", newToken);
+                response.Dispose();
                 response = await base.SendAsync(retryRequest, cancellationToken);
             }
         }
@@ -36,14 +43,14 @@ public class DevBearerTokenHandler(DevAuthenticationStateProvider authProvider) 
         return response;
     }
 
-    private static async Task<HttpRequestMessage> CloneAsync(HttpRequestMessage request)
+    private static HttpRequestMessage CloneRequest(HttpRequestMessage request)
     {
         var clone = new HttpRequestMessage(request.Method, request.RequestUri);
 
         if (request.Content is not null)
         {
-            var bytes = await request.Content.ReadAsByteArrayAsync();
-            clone.Content = new ByteArrayContent(bytes);
+            clone.Content = new ByteArrayContent(
+                request.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult());
             foreach (var h in request.Content.Headers)
                 clone.Content.Headers.TryAddWithoutValidation(h.Key, h.Value);
         }
@@ -59,3 +66,4 @@ public class DevBearerTokenHandler(DevAuthenticationStateProvider authProvider) 
         return clone;
     }
 }
+

@@ -38,7 +38,7 @@
         </div>
     </Authorized>
     <NotAuthorized>
-        <div class="alert alert-warning">Please sign in to manage games.</div>
+        <div class="alert alert-warning">Please sign in to manage games. <a href="/">Go to home page</a></div>
     </NotAuthorized>
 </AuthorizeView>
 
@@ -58,10 +58,17 @@
 
         if (Id is not null)
         {
-            var existing = await GameService.GetGameAsync(Id.Value);
-            if (existing is not null)
+            try
             {
-                game = existing;
+                var existing = await GameService.GetGameAsync(Id.Value);
+                if (existing is not null)
+                {
+                    game = existing;
+                }
+            }
+            catch (HttpRequestException)
+            {
+                // API 不可用或返回错误，保持空表单
             }
         }
     }
@@ -90,3 +97,4 @@
         Navigation.NavigateTo("/");
     }
 }
+

@@ -80,13 +80,24 @@ else if (games is not null)
         await LoadGamesAsync();
     }
 
-    private async void OnAuthStateChanged(Task<AuthenticationState> task)
+    private void OnAuthStateChanged(Task<AuthenticationState> task)
     {
-        if (_disposed) return;
-        await LoadGamesAsync();
-        if (!_disposed)
+        _ = HandleAuthStateChangedAsync(task);
+    }
+
+    private async Task HandleAuthStateChangedAsync(Task<AuthenticationState> task)
+    {
+        try
         {
-            await InvokeAsync(StateHasChanged);
+            await LoadGamesAsync();
+            if (!_disposed)
+            {
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch
+        {
+            // 忽略认证状态变化期间的异常
         }
     }
 
@@ -154,3 +165,5 @@ else if (games is not null)
         AuthProvider.AuthenticationStateChanged -= OnAuthStateChanged;
     }
 }
+
+
