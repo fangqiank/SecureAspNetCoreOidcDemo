@@ -7,7 +7,7 @@ namespace SecureAspNetCoreOidcDemo.Client.Services
     {
         public async Task<List<Game>> GetAllGamesAsync()
         {
-            return await httpClient.GetFromJsonAsync<List<Game>>("api/games") ?? new();
+            return await httpClient.GetFromJsonAsync<List<Game>>("api/games") ?? [];
         }
 
         public async Task<Game?> GetGameAsync(int id)

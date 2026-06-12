@@ -17,7 +17,7 @@ public class DevBearerTokenHandler(DevAuthenticationStateProvider authProvider) 
         // 在首次发送前 buffer content，确保重试时能 clone
         if (request.Content is not null)
         {
-            await request.Content.LoadIntoBufferAsync();
+            await request.Content.LoadIntoBufferAsync(cancellationToken);
         }
 
         if (authProvider.Token is not null)

@@ -4,21 +4,13 @@ using Microsoft.JSInterop;
 
 namespace SecureAspNetCoreOidcDemo.Client.Services;
 
-public class DevAuthenticationStateProvider : AuthenticationStateProvider
+public class DevAuthenticationStateProvider(HttpClient tokenClient, IJSRuntime js) : AuthenticationStateProvider
 {
     private const string CookieName = "dev_access_token";
-    private readonly HttpClient _tokenClient;
-    private readonly IJSRuntime _js;
     private string? _token;
     private bool _isAuthenticated;
 
     public string? Token => _token;
-
-    public DevAuthenticationStateProvider(HttpClient tokenClient, IJSRuntime js)
-    {
-        _tokenClient = tokenClient;
-        _js = js;
-    }
 
     public override Task<AuthenticationState> GetAuthenticationStateAsync()
     {
@@ -57,7 +49,7 @@ public class DevAuthenticationStateProvider : AuthenticationStateProvider
     {
         try
         {
-            _token = await _tokenClient.GetStringAsync("/api/dev/token");
+            _token = await tokenClient.GetStringAsync("/api/dev/token");
             _isAuthenticated = true;
 
             // 写入 cookie，1 小时过期（与 token 一致）
@@ -80,7 +72,7 @@ public class DevAuthenticationStateProvider : AuthenticationStateProvider
     {
         try
         {
-            _token = await _tokenClient.GetStringAsync("/api/dev/token");
+            _token = await tokenClient.GetStringAsync("/api/dev/token");
             _isAuthenticated = true;
             await SetCookieAsync(CookieName, _token, 60);
             return _token;
@@ -125,16 +117,16 @@ public class DevAuthenticationStateProvider : AuthenticationStateProvider
             var claims = new List<Claim>();
             foreach (var kvp in dict)
             {
-                if (kvp.Value.ValueKind == System.Text.Json.JsonValueKind.String)
+                switch (kvp.Value.ValueKind)
                 {
-                    claims.Add(new Claim(kvp.Key, kvp.Value.GetString()!));
-                }
-                else if (kvp.Value.ValueKind == System.Text.Json.JsonValueKind.Array)
-                {
-                    foreach (var item in kvp.Value.EnumerateArray())
+                    case System.Text.Json.JsonValueKind.String:
+                        claims.Add(new Claim(kvp.Key, kvp.Value.GetString()!));
+                        break;
+                    case System.Text.Json.JsonValueKind.Array:
                     {
-                        if (item.ValueKind == System.Text.Json.JsonValueKind.String)
-                            claims.Add(new Claim(kvp.Key, item.GetString()!));
+                        claims.AddRange(from item in kvp.Value.EnumerateArray() where item.ValueKind == System.Text.Json.JsonValueKind.String select new Claim(kvp.Key, item.GetString()!));
+
+                        break;
                     }
                 }
             }
@@ -177,17 +169,17 @@ public class DevAuthenticationStateProvider : AuthenticationStateProvider
 
     private async Task<string?> GetCookieAsync(string name)
     {
-        return await _js.InvokeAsync<string>("cookieHelper.getCookie", name);
+        return await js.InvokeAsync<string>("cookieHelper.getCookie", name);
     }
 
     private async Task SetCookieAsync(string name, string value, int expiresMinutes)
     {
-        await _js.InvokeVoidAsync("cookieHelper.setCookie", name, value, expiresMinutes);
+        await js.InvokeVoidAsync("cookieHelper.setCookie", name, value, expiresMinutes);
     }
 
     private async Task DeleteCookieAsync(string name)
     {
-        await _js.InvokeVoidAsync("cookieHelper.deleteCookie", name);
+        await js.InvokeVoidAsync("cookieHelper.deleteCookie", name);
     }
 }
 

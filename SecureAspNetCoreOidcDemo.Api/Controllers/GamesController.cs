@@ -8,14 +8,14 @@ namespace SecureAspNetCoreOidcDemo.Api.Controllers
     [ApiController]
     public class GamesController : ControllerBase
     {
-        private static readonly List<Game> _games = new()
-        {
+        private static readonly List<Game> _games =
+        [
             new Game { Id = 1, Title = "Cyberpunk 2077", Genre = "RPG", Price = 59.99m },
             new Game { Id = 2, Title = "Elden Ring", Genre = "Action RPG", Price = 69.99m },
             new Game { Id = 3, Title = "Starfield", Genre = "Sci-Fi RPG", Price = 69.99m }
-        };
+        ];
 
-        private static readonly object _lock = new();
+        private static readonly Lock _lock = new();
         private static int _nextId = 4;
 
         [HttpGet]
